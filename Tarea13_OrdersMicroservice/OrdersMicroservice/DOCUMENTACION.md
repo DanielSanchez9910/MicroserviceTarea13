@@ -21,3 +21,11 @@
 - Consultar pedidos (todos, por id, por producto y por fecha): cada producto trae nombre y categoría.
 - Crear y actualizar: la respuesta trae nombre y categoría.
 - Apagar el servicio de productos y consultar: responde 200 con el texto de no disponible.
+
+# Datos del usuario en los pedidos
+- **OrderResponse** incluye `UserPersonName` (nombre) y `Email` (correo).
+- `UsersMicroserviceClient` consulta `GET /api/users/{userID}`, una vez por usuario en cada petición.
+- Se completa al crear, actualizar y consultar pedidos. No se guarda en MongoDB.
+- Si el usuario no existe o el servicio falla, el pedido se responde igual, con el texto
+  "Información del usuario no disponible" y sin correo.
+- Puerto por defecto: 9090 (variables USERS_MICROSERVICE_NAME y USERS_MICROSERVICE_PORT).

@@ -19,15 +19,18 @@ public class OrdersService : IOrdersService
 
     private readonly ProductsMicroserviceClient _productsClient;
 
+    private readonly UsersMicroserviceClient _usersClient;
+
     public OrdersService(IOrdersRepository repository, IMapper mapper,
         IValidator<OrderAddRequest> addValidator, IValidator<OrderUpdateRequest> updateValidator,
-        ProductsMicroserviceClient productsClient)
+        ProductsMicroserviceClient productsClient, UsersMicroserviceClient usersClient)
     {
         _repository = repository;
         _mapper = mapper;
         _addValidator = addValidator;
         _updateValidator = updateValidator;
         _productsClient = productsClient;
+        _usersClient = usersClient;
     }
 
     public async Task<List<OrderResponse>> GetOrdersAsync() =>
@@ -65,6 +68,7 @@ public class OrdersService : IOrdersService
         CalculateTotals(order);
         var response = _mapper.Map<OrderResponse>(await _repository.AddOrderAsync(order));
         AddProductDetails(response, products);
+        await AddUserDetailsAsync(new List<OrderResponse> { response });
         return response;
     }
 
@@ -82,6 +86,7 @@ public class OrdersService : IOrdersService
 
         var response = _mapper.Map<OrderResponse>(updated);
         AddProductDetails(response, products);
+        await AddUserDetailsAsync(new List<OrderResponse> { response });
         return response;
     }
 
@@ -136,6 +141,7 @@ public class OrdersService : IOrdersService
         foreach (var response in responses)
             AddProductDetails(response, products);
 
+        await AddUserDetailsAsync(responses);
         return responses;
     }
 
@@ -147,6 +153,38 @@ public class OrdersService : IOrdersService
                 _mapper.Map(product, item);
             else
                 item.ProductName = "Información del producto no disponible";
+        }
+    }
+
+    // Consulta cada usuario una sola vez. Si el servicio falla, no se interrumpe la petición.
+    private async Task AddUserDetailsAsync(List<OrderResponse> orders)
+    {
+        var users = new Dictionary<Guid, UserDTO?>();
+        bool serviceAvailable = true;
+
+        foreach (var order in orders)
+        {
+            if (serviceAvailable && !users.ContainsKey(order.UserID))
+            {
+                try
+                {
+                    users[order.UserID] = await _usersClient.GetUserByUserID(order.UserID);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    serviceAvailable = false;
+                }
+            }
+
+            if (users.TryGetValue(order.UserID, out var user) && user is not null)
+            {
+                _mapper.Map(user, order);
+            }
+            else
+            {
+                order.UserPersonName = "Información del usuario no disponible";
+                order.Email = null;
+            }
         }
     }
 

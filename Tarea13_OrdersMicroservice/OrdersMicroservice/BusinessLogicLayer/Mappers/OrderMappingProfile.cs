@@ -30,6 +30,17 @@ public class OrderMappingProfile : Profile
             .ForMember(d => d.UnitPrice, o => o.Ignore())
             .ForMember(d => d.Quantity, o => o.Ignore())
             .ForMember(d => d.TotalPrice, o => o.Ignore());
-        CreateMap<Order, OrderResponse>();
+        // El nombre y el correo no se guardan en el pedido: vienen del usuario.
+        CreateMap<Order, OrderResponse>()
+            .ForMember(d => d.UserPersonName, o => o.Ignore())
+            .ForMember(d => d.Email, o => o.Ignore());
+
+        CreateMap<UserDTO, OrderResponse>()
+            .ForMember(d => d.UserPersonName, o => o.MapFrom(s => s.PersonName))
+            .ForMember(d => d.UserID, o => o.Ignore())
+            .ForMember(d => d.OrderID, o => o.Ignore())
+            .ForMember(d => d.OrderDate, o => o.Ignore())
+            .ForMember(d => d.TotalBill, o => o.Ignore())
+            .ForMember(d => d.OrderItems, o => o.Ignore());
     }
 }

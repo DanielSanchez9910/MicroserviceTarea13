@@ -17,6 +17,15 @@ builder.Services.AddHttpClient<ProductsMicroserviceClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// Cliente del microservicio de usuarios.
+string usersHost = Environment.GetEnvironmentVariable("USERS_MICROSERVICE_NAME") ?? "localhost";
+string usersPort = Environment.GetEnvironmentVariable("USERS_MICROSERVICE_PORT") ?? "9090";
+builder.Services.AddHttpClient<UsersMicroserviceClient>(client =>
+{
+    client.BaseAddress = new Uri($"http://{usersHost}:{usersPort}");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
