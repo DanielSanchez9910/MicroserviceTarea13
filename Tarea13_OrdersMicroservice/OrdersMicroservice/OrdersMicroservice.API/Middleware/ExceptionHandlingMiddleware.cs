@@ -31,7 +31,7 @@ public class ExceptionHandlingMiddleware
         catch (Exception ex) when (ex is MongoException or TimeoutException)
         {
             _logger.LogError(ex, "Error de base de datos");
-            await Results.Problem("La base de datos no está disponible.", statusCode: 503).ExecuteAsync(context);
+            await Results.Problem("La base de datos no está disponible.", statusCode: 500).ExecuteAsync(context);
         }
         catch (Exception ex)
         {

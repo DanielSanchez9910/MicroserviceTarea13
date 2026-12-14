@@ -1,4 +1,4 @@
-# Microservicio de pedidos (Tarea 13)
+# Microservicio de pedidos (Tareas 13 y 14)
 
 ## Carpetas
 - DataAccessLayer: capa de datos (entidades y repositorio de MongoDB).
@@ -15,5 +15,5 @@ Necesitas el SDK de .NET 8 y Docker Desktop.
 En `pruebas.http` están las consultas listas para probar.
 
 ## Notas
-- Crear, actualizar y eliminar están en el servicio; sus direcciones en la API son la Tarea 14.
+- Incluye crear, actualizar y eliminar (Tarea 14). Plan de pruebas: PLAN_DE_PRUEBAS.md.
 - NuGet puede mostrar un aviso de seguridad sobre AutoMapper 13.0.1. Es la versión gratuita usada aquí.
