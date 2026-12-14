@@ -31,19 +31,19 @@ public class OrdersService : IOrdersService
     }
 
     public async Task<List<OrderResponse>> GetOrdersAsync() =>
-        _mapper.Map<List<OrderResponse>>(await _repository.GetOrdersAsync());
+        await ToResponsesAsync(await _repository.GetOrdersAsync());
 
     public async Task<OrderResponse?> GetOrderByOrderIDAsync(Guid orderID)
     {
         var filter = Builders<Order>.Filter.Eq(o => o.OrderID, orderID);
         var order = await _repository.GetOrderByConditionAsync(filter);
-        return order is null ? null : _mapper.Map<OrderResponse>(order);
+        return order is null ? null : await ToResponseAsync(order);
     }
 
     public async Task<List<OrderResponse>> GetOrdersByProductIDAsync(Guid productID)
     {
         var filter = Builders<Order>.Filter.ElemMatch(o => o.OrderItems, i => i.ProductID == productID);
-        return _mapper.Map<List<OrderResponse>>(await _repository.GetOrdersByConditionAsync(filter));
+        return await ToResponsesAsync(await _repository.GetOrdersByConditionAsync(filter));
     }
 
     public async Task<List<OrderResponse>> GetOrdersByOrderDateAsync(DateTime orderDate)
@@ -52,48 +52,102 @@ public class OrdersService : IOrdersService
         var start = DateTime.SpecifyKind(orderDate.Date, DateTimeKind.Utc);
         var filter = Builders<Order>.Filter.Gte(o => o.OrderDate, start)
                    & Builders<Order>.Filter.Lt(o => o.OrderDate, start.AddDays(1));
-        return _mapper.Map<List<OrderResponse>>(await _repository.GetOrdersByConditionAsync(filter));
+        return await ToResponsesAsync(await _repository.GetOrdersByConditionAsync(filter));
     }
 
     public async Task<OrderResponse> AddOrderAsync(OrderAddRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         await _addValidator.ValidateAndThrowAsync(request);
-        await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
+        var products = await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
 
         var order = _mapper.Map<Order>(request);
         CalculateTotals(order);
-        return _mapper.Map<OrderResponse>(await _repository.AddOrderAsync(order));
+        var response = _mapper.Map<OrderResponse>(await _repository.AddOrderAsync(order));
+        AddProductDetails(response, products);
+        return response;
     }
 
     public async Task<OrderResponse?> UpdateOrderAsync(OrderUpdateRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         await _updateValidator.ValidateAndThrowAsync(request);
-        await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
+        var products = await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
 
         var order = _mapper.Map<Order>(request);
         CalculateTotals(order);
         var updated = await _repository.UpdateOrderAsync(order);
-        return updated is null ? null : _mapper.Map<OrderResponse>(updated);
+        if (updated is null)
+            return null;
+
+        var response = _mapper.Map<OrderResponse>(updated);
+        AddProductDetails(response, products);
+        return response;
     }
 
     public Task<bool> DeleteOrderAsync(Guid orderID) => _repository.DeleteOrderAsync(orderID);
 
     // Todos los productos deben existir antes de guardar el pedido.
-    private async Task ValidateProductsAsync(IEnumerable<Guid> productIDs)
+    private async Task<Dictionary<Guid, ProductDTO?>> ValidateProductsAsync(IEnumerable<Guid> productIDs)
     {
         var failures = new List<ValidationFailure>();
+        var products = new Dictionary<Guid, ProductDTO?>();
 
         foreach (Guid productID in productIDs.Distinct())
         {
-            if (await _productsClient.GetProductByProductID(productID) is null)
+            products[productID] = await _productsClient.GetProductByProductID(productID);
+            if (products[productID] is null)
                 failures.Add(new ValidationFailure("ProductID", $"El producto {productID} no existe o no es válido."));
         }
 
         // El middleware convierte esta excepción en una respuesta 400.
         if (failures.Count > 0)
             throw new ValidationException(failures);
+
+        return products;
+    }
+
+    private async Task<OrderResponse> ToResponseAsync(Order order) =>
+        (await ToResponsesAsync(new List<Order> { order }))[0];
+
+    // Consulta cada producto una sola vez, aunque aparezca en varios pedidos.
+    private async Task<List<OrderResponse>> ToResponsesAsync(List<Order> orders)
+    {
+        var responses = _mapper.Map<List<OrderResponse>>(orders);
+        var products = new Dictionary<Guid, ProductDTO?>();
+        bool serviceAvailable = true;
+
+        foreach (var item in responses.SelectMany(o => o.OrderItems))
+        {
+            if (!serviceAvailable || products.ContainsKey(item.ProductID))
+                continue;
+
+            try
+            {
+                products[item.ProductID] = await _productsClient.GetProductByProductID(item.ProductID);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                // Si el servicio de productos falla, los pedidos se muestran igual.
+                serviceAvailable = false;
+            }
+        }
+
+        foreach (var response in responses)
+            AddProductDetails(response, products);
+
+        return responses;
+    }
+
+    private void AddProductDetails(OrderResponse order, Dictionary<Guid, ProductDTO?> products)
+    {
+        foreach (var item in order.OrderItems)
+        {
+            if (products.TryGetValue(item.ProductID, out var product) && product is not null)
+                _mapper.Map(product, item);
+            else
+                item.ProductName = "Información del producto no disponible";
+        }
     }
 
     private static void CalculateTotals(Order order)

@@ -19,7 +19,17 @@ public class OrderMappingProfile : Profile
         CreateMap<OrderUpdateRequest, Order>()
             .ForMember(d => d.TotalBill, o => o.Ignore());
 
-        CreateMap<OrderItem, OrderItemResponse>();
+        // El nombre y la categoría no se guardan en el pedido: vienen del producto.
+        CreateMap<OrderItem, OrderItemResponse>()
+            .ForMember(d => d.ProductName, o => o.Ignore())
+            .ForMember(d => d.Category, o => o.Ignore());
+
+        // Solo copia nombre y categoría. El precio y la cantidad son los del pedido.
+        CreateMap<ProductDTO, OrderItemResponse>()
+            .ForMember(d => d.ProductID, o => o.Ignore())
+            .ForMember(d => d.UnitPrice, o => o.Ignore())
+            .ForMember(d => d.Quantity, o => o.Ignore())
+            .ForMember(d => d.TotalPrice, o => o.Ignore());
         CreateMap<Order, OrderResponse>();
     }
 }
