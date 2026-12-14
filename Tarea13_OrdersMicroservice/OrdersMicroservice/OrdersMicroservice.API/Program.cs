@@ -2,6 +2,7 @@ using BusinessLogicLayer;
 using BusinessLogicLayer.HttpClients;
 using BusinessLogicLayer.Policies;
 using DataAccessLayer;
+using OrdersMicroservice.API.Messaging;
 using OrdersMicroservice.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +40,10 @@ builder.Services.AddHttpClient<UsersMicroserviceClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(30); // debe cubrir todos los reintentos
 })
 .AddPolicyHandler((services, _) => services.GetRequiredService<UsersMicroservicePolicies>().CombinedPolicy);
+
+// Consumidor de RabbitMQ.
+builder.Services.AddSingleton<ProductDeletionConsumer>();
+builder.Services.AddHostedService<ProductDeletionHostedService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
