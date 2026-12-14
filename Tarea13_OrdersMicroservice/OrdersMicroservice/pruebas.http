@@ -1,0 +1,18 @@
+@url = http://localhost:5000/api/orders
+
+GET {{url}}
+
+###
+GET {{url}}/search/orderid/11111111-1111-1111-1111-111111111111
+
+###
+GET {{url}}/search/productid/33333333-3333-3333-3333-333333333333
+
+###
+GET {{url}}/search/orderDate/2026-12-14
+
+### No existe: responde 404
+GET {{url}}/search/orderid/99999999-9999-9999-9999-999999999999
+
+### Dato incorrecto: responde 400
+GET {{url}}/search/orderid/abc
