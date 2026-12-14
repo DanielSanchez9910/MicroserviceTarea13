@@ -9,6 +9,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(); // incluye FluentValidation y AutoMapper
 
+// Caché en Redis.
+string redisHost = Environment.GetEnvironmentVariable("REDIS_HOST") ?? "localhost";
+string redisPort = Environment.GetEnvironmentVariable("REDIS_PORT") ?? "6379";
+builder.Services.AddStackExchangeRedisCache(options => options.Configuration =
+    $"{redisHost}:{redisPort},abortConnect=false,connectTimeout=1000,asyncTimeout=1000");
+
 // Políticas de Polly (una sola instancia de cada una).
 builder.Services.AddSingleton<IPollyPolicies, PollyPolicies>();
 builder.Services.AddSingleton<UsersMicroservicePolicies>();

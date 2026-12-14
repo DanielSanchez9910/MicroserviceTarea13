@@ -157,35 +157,20 @@ public class OrdersService : IOrdersService
         }
     }
 
-    // Consulta cada usuario una sola vez. Si el servicio falla, no se interrumpe la petición.
+    // Consulta cada usuario una sola vez por petición. El cliente maneja caché y fallos.
     private async Task AddUserDetailsAsync(List<OrderResponse> orders)
     {
         var users = new Dictionary<Guid, UserDTO?>();
-        bool serviceAvailable = true;
 
         foreach (var order in orders)
         {
-            if (serviceAvailable && !users.ContainsKey(order.UserID))
-            {
-                try
-                {
-                    users[order.UserID] = await _usersClient.GetUserByUserID(order.UserID);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
-                {
-                    serviceAvailable = false;
-                }
-            }
+            if (!users.TryGetValue(order.UserID, out var user))
+                users[order.UserID] = user = await _usersClient.GetUserByUserID(order.UserID);
 
-            if (users.TryGetValue(order.UserID, out var user) && user is not null)
-            {
+            if (user is not null)
                 _mapper.Map(user, order);
-            }
             else
-            {
                 order.UserPersonName = "Información del usuario no disponible";
-                order.Email = null;
-            }
         }
     }
 

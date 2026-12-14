@@ -49,3 +49,26 @@
   La consulta responde 200 con "Información del usuario no disponible".
 - Apagar productos y consultar: aparece el aviso de respuesta alternativa. Crear un pedido responde 500.
 - Para el límite de simultáneas, bajar temporalmente los valores y enviar varias peticiones a la vez.
+
+# Caché de usuarios (Redis)
+- Clave: `user:{userID}`. Valor: el usuario en formato JSON.
+- Primero se busca en la caché; si no está, se consulta la API y se guarda.
+- Vencimiento absoluto: 5 minutos. Deslizante: 1 minuto sin uso.
+- No hay invalidación manual: un cambio en el usuario puede tardar hasta 5 minutos en verse.
+- Si Redis falla, se consulta la API directamente.
+
+## Datos de respaldo
+| Situación | Resultado |
+|---|---|
+| 404 o 400 | "Información del usuario no disponible" |
+| 503 u otro error, circuito abierto, tiempo agotado o límite lleno | "Usuario temporalmente no disponible" |
+
+Los datos de respaldo no se guardan en la caché. Se agregó un límite de 10 llamadas simultáneas (40 en espera).
+
+## Pruebas (`docker compose up -d` inicia MongoDB y Redis)
+| Caso | Pasos | Se espera en la consola o respuesta |
+|---|---|---|
+| Sin dato en caché | Consultar un pedido | "obtenido de la API" |
+| Desde la caché | Repetir antes de 1 minuto | "obtenido de la caché" |
+| Vencido | Esperar más de 1 minuto y repetir | "obtenido de la API" |
+| Servicio caído | Apagar usuarios, esperar 5 minutos y consultar | "Usuario temporalmente no disponible" |

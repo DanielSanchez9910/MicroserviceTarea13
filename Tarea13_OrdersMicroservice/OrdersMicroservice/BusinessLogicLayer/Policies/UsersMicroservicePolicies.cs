@@ -2,7 +2,7 @@ using Polly;
 
 namespace BusinessLogicLayer.Policies;
 
-/// <summary>Usuarios: reintentos + cortacircuitos + tiempo límite.</summary>
+/// <summary>Usuarios: límite de simultáneas + reintentos + cortacircuitos + tiempo límite.</summary>
 public class UsersMicroservicePolicies
 {
     private const int RetryCount = 3;
@@ -16,6 +16,7 @@ public class UsersMicroservicePolicies
     public UsersMicroservicePolicies(IPollyPolicies policies)
     {
         CombinedPolicy = Policy.WrapAsync(
+            Policy.BulkheadAsync<HttpResponseMessage>(10, 40),
             policies.GetRetryPolicy(RetryCount),                                      // exterior
             policies.GetCircuitBreakerPolicy(FailuresBeforeBreaking, BreakDuration),
             policies.GetTimeoutPolicy(AttemptTimeout));                               // interior
