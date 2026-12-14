@@ -1,0 +1,53 @@
+trigger:
+  branches:
+    include: [dev, qa, uat, staging, prod]
+
+variables:
+  # CAMBIAR por los valores de su proyecto
+  dockerServiceConnection: 'NOMBRE_CONEXION_ACR'
+  azureServiceConnection: 'NOMBRE_CONEXION_AZURE'
+  resourceGroup: 'NOMBRE_GRUPO_RECURSOS'
+  aksCluster: 'NOMBRE_CLUSTER_AKS'
+  acrLoginServer: 'NOMBRE_ACR.azurecr.io'
+  imageRepository: 'orders-microservice'
+  tag: '$(Build.BuildId)'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: Build
+    jobs:
+      - job: BuildAndPush
+        steps:
+          - task: Docker@2
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(dockerServiceConnection)
+              repository: $(imageRepository)
+              dockerfile: $(Build.SourcesDirectory)/Dockerfile
+              buildContext: $(Build.SourcesDirectory)
+              tags: $(tag)
+          - publish: $(Build.SourcesDirectory)/k8s
+            artifact: k8s
+
+  - stage: Test
+    dependsOn: Build
+    jobs:
+      - job: UnitTests
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              version: '8.x'
+          - script: dotnet test tests/OrdersMicroservice.Tests --logger trx
+            displayName: Ejecutar pruebas
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '**/*.trx'
+
+  - ${{ each env in split('dev,qa,uat,staging,prod', ',') }}:
+      - template: deploy-stage.yml
+        parameters:
+          env: ${{ env }}

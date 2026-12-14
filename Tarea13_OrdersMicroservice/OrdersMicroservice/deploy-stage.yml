@@ -1,0 +1,65 @@
+parameters:
+  - name: env
+    type: string
+
+stages:
+  - stage: Deploy_${{ parameters.env }}
+    dependsOn: Test
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/${{ parameters.env }}'))
+    variables:
+      - group: orders-${{ parameters.env }}
+    jobs:
+      - deployment: Deploy
+        environment: ${{ parameters.env }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: |
+                    set -e
+                    names="MONGO_HOST MONGO_PORT REDIS_HOST REDIS_PORT RABBITMQ_HOST RABBITMQ_PORT RABBITMQ_USER PRODUCTS_MICROSERVICE_NAME PRODUCTS_MICROSERVICE_PORT USERS_MICROSERVICE_NAME USERS_MICROSERVICE_PORT REPLICAS IMAGE"
+                    list=""
+                    for n in $names; do
+                      if [ -z "$(printenv $n)" ]; then echo "Falta la variable $n"; exit 1; fi
+                      list="$list \${$n}"
+                    done
+                    mkdir -p $(Pipeline.Workspace)/final
+                    for f in namespace deployment service; do
+                      envsubst "$list" < $(Pipeline.Workspace)/k8s/${{ parameters.env }}/$f.yaml > $(Pipeline.Workspace)/final/$f.yaml
+                    done
+                  displayName: Completar los archivos con las variables
+                  env:
+                    IMAGE: $(acrLoginServer)/$(imageRepository):$(tag)
+                - task: KubernetesManifest@1
+                  displayName: Crear el namespace
+                  inputs:
+                    action: deploy
+                    connectionType: azureResourceManager
+                    azureSubscriptionConnection: $(azureServiceConnection)
+                    azureResourceGroup: $(resourceGroup)
+                    kubernetesCluster: $(aksCluster)
+                    manifests: $(Pipeline.Workspace)/final/namespace.yaml
+                - task: KubernetesManifest@1
+                  displayName: Crear el secreto
+                  inputs:
+                    action: createSecret
+                    connectionType: azureResourceManager
+                    azureSubscriptionConnection: $(azureServiceConnection)
+                    azureResourceGroup: $(resourceGroup)
+                    kubernetesCluster: $(aksCluster)
+                    namespace: ${{ parameters.env }}
+                    secretType: generic
+                    secretName: orders-secret
+                    secretArguments: --from-literal=rabbitmq-password="$(RABBITMQ_PASSWORD)"
+                - task: KubernetesManifest@1
+                  displayName: Desplegar
+                  inputs:
+                    action: deploy
+                    connectionType: azureResourceManager
+                    azureSubscriptionConnection: $(azureServiceConnection)
+                    azureResourceGroup: $(resourceGroup)
+                    kubernetesCluster: $(aksCluster)
+                    namespace: ${{ parameters.env }}
+                    manifests: |
+                      $(Pipeline.Workspace)/final/deployment.yaml
+                      $(Pipeline.Workspace)/final/service.yaml

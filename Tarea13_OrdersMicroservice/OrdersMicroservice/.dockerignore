@@ -1,0 +1,5 @@
+**/bin/
+**/obj/
+tests/
+k8s/
+.git/

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-microservice
+  namespace: dev
+spec:
+  replicas: ${REPLICAS}
+  selector:
+    matchLabels:
+      app: orders-microservice
+  template:
+    metadata:
+      labels:
+        app: orders-microservice
+    spec:
+      containers:
+        - name: orders-microservice
+          image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+          env:
+            - name: MONGO_HOST
+              value: "${MONGO_HOST}"
+            - name: MONGO_PORT
+              value: "${MONGO_PORT}"
+            - name: REDIS_HOST
+              value: "${REDIS_HOST}"
+            - name: REDIS_PORT
+              value: "${REDIS_PORT}"
+            - name: RABBITMQ_HOST
+              value: "${RABBITMQ_HOST}"
+            - name: RABBITMQ_PORT
+              value: "${RABBITMQ_PORT}"
+            - name: RABBITMQ_USER
+              value: "${RABBITMQ_USER}"
+            - name: PRODUCTS_MICROSERVICE_NAME
+              value: "${PRODUCTS_MICROSERVICE_NAME}"
+            - name: PRODUCTS_MICROSERVICE_PORT
+              value: "${PRODUCTS_MICROSERVICE_PORT}"
+            - name: USERS_MICROSERVICE_NAME
+              value: "${USERS_MICROSERVICE_NAME}"
+            - name: USERS_MICROSERVICE_PORT
+              value: "${USERS_MICROSERVICE_PORT}"
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orders-secret
+                  key: rabbitmq-password
