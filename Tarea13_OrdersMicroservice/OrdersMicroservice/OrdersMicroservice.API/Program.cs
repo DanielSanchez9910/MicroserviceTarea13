@@ -1,4 +1,5 @@
 using BusinessLogicLayer;
+using BusinessLogicLayer.HttpClients;
 using DataAccessLayer;
 using OrdersMicroservice.API.Middleware;
 
@@ -6,6 +7,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(); // incluye FluentValidation y AutoMapper
+
+// Cliente del microservicio de productos (dirección por variables de entorno).
+string productsHost = Environment.GetEnvironmentVariable("PRODUCTS_MICROSERVICE_NAME") ?? "localhost";
+string productsPort = Environment.GetEnvironmentVariable("PRODUCTS_MICROSERVICE_PORT") ?? "8080";
+builder.Services.AddHttpClient<ProductsMicroserviceClient>(client =>
+{
+    client.BaseAddress = new Uri($"http://{productsHost}:{productsPort}");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

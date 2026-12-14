@@ -17,3 +17,9 @@ En `pruebas.http` están las consultas listas para probar.
 ## Notas
 - Incluye crear, actualizar y eliminar (Tarea 14). Plan de pruebas: PLAN_DE_PRUEBAS.md.
 - NuGet puede mostrar un aviso de seguridad sobre AutoMapper 13.0.1. Es la versión gratuita usada aquí.
+
+## Validación de productos (sección 7)
+Al crear o actualizar un pedido, cada producto se consulta en el microservicio de productos,
+que debe estar encendido. Ajuste PRODUCTS_MICROSERVICE_NAME y PRODUCTS_MICROSERVICE_PORT
+en OrdersMicroservice.API/Properties/launchSettings.json (por defecto localhost:8080).
+En las pruebas, reemplace el productID de ejemplo por uno que exista en ese servicio.

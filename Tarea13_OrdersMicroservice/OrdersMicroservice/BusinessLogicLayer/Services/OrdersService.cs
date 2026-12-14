@@ -1,9 +1,11 @@
 using AutoMapper;
 using BusinessLogicLayer.DTOs;
+using BusinessLogicLayer.HttpClients;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.RepositoryContracts;
 using FluentValidation;
+using FluentValidation.Results;
 using MongoDB.Driver;
 
 namespace BusinessLogicLayer.Services;
@@ -15,13 +17,17 @@ public class OrdersService : IOrdersService
     private readonly IValidator<OrderAddRequest> _addValidator;
     private readonly IValidator<OrderUpdateRequest> _updateValidator;
 
+    private readonly ProductsMicroserviceClient _productsClient;
+
     public OrdersService(IOrdersRepository repository, IMapper mapper,
-        IValidator<OrderAddRequest> addValidator, IValidator<OrderUpdateRequest> updateValidator)
+        IValidator<OrderAddRequest> addValidator, IValidator<OrderUpdateRequest> updateValidator,
+        ProductsMicroserviceClient productsClient)
     {
         _repository = repository;
         _mapper = mapper;
         _addValidator = addValidator;
         _updateValidator = updateValidator;
+        _productsClient = productsClient;
     }
 
     public async Task<List<OrderResponse>> GetOrdersAsync() =>
@@ -53,6 +59,7 @@ public class OrdersService : IOrdersService
     {
         ArgumentNullException.ThrowIfNull(request);
         await _addValidator.ValidateAndThrowAsync(request);
+        await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
 
         var order = _mapper.Map<Order>(request);
         CalculateTotals(order);
@@ -63,6 +70,7 @@ public class OrdersService : IOrdersService
     {
         ArgumentNullException.ThrowIfNull(request);
         await _updateValidator.ValidateAndThrowAsync(request);
+        await ValidateProductsAsync(request.OrderItems.Select(i => i.ProductID));
 
         var order = _mapper.Map<Order>(request);
         CalculateTotals(order);
@@ -71,6 +79,22 @@ public class OrdersService : IOrdersService
     }
 
     public Task<bool> DeleteOrderAsync(Guid orderID) => _repository.DeleteOrderAsync(orderID);
+
+    // Todos los productos deben existir antes de guardar el pedido.
+    private async Task ValidateProductsAsync(IEnumerable<Guid> productIDs)
+    {
+        var failures = new List<ValidationFailure>();
+
+        foreach (Guid productID in productIDs.Distinct())
+        {
+            if (await _productsClient.GetProductByProductID(productID) is null)
+                failures.Add(new ValidationFailure("ProductID", $"El producto {productID} no existe o no es válido."));
+        }
+
+        // El middleware convierte esta excepción en una respuesta 400.
+        if (failures.Count > 0)
+            throw new ValidationException(failures);
+    }
 
     private static void CalculateTotals(Order order)
     {
