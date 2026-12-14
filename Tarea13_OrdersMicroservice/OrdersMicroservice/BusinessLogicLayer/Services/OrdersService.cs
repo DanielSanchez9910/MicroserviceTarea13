@@ -7,6 +7,7 @@ using DataAccessLayer.RepositoryContracts;
 using FluentValidation;
 using FluentValidation.Results;
 using MongoDB.Driver;
+using Polly;
 
 namespace BusinessLogicLayer.Services;
 
@@ -131,7 +132,7 @@ public class OrdersService : IOrdersService
             {
                 products[item.ProductID] = await _productsClient.GetProductByProductID(item.ProductID);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
             {
                 // Si el servicio de productos falla, los pedidos se muestran igual.
                 serviceAvailable = false;
@@ -170,7 +171,7 @@ public class OrdersService : IOrdersService
                 {
                     users[order.UserID] = await _usersClient.GetUserByUserID(order.UserID);
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
                 {
                     serviceAvailable = false;
                 }

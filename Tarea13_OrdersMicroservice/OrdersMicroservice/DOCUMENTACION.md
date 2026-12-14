@@ -29,3 +29,23 @@
 - Si el usuario no existe o el servicio falla, el pedido se responde igual, con el texto
   "Información del usuario no disponible" y sin correo.
 - Puerto por defecto: 9090 (variables USERS_MICROSERVICE_NAME y USERS_MICROSERVICE_PORT).
+
+# Políticas de resiliencia (Polly)
+| Servicio | Política | Valores |
+|---|---|---|
+| Usuarios | Reintentos | 3, esperando 1, 2 y 4 s |
+| Usuarios | Cortacircuitos | se abre tras 5 fallos, durante 30 s |
+| Usuarios | Tiempo límite | 2 s por intento |
+| Productos | Límite de simultáneas (bulkhead) | 10 en curso y 40 en espera |
+| Productos | Respuesta alternativa (fallback) | 503 |
+
+## Cómo configurarlas
+- Cambie las constantes en `UsersMicroservicePolicies` o `ProductsMicroservicePolicies`.
+- Para otro microservicio, pida `IPollyPolicies` y combine los métodos con los valores que quiera.
+- Se registran en `Program.cs` y se aplican con `AddPolicyHandler`.
+
+## Cómo probarlas
+- Apagar usuarios y consultar pedidos: en la consola aparecen los reintentos y luego el circuito abierto.
+  La consulta responde 200 con "Información del usuario no disponible".
+- Apagar productos y consultar: aparece el aviso de respuesta alternativa. Crear un pedido responde 500.
+- Para el límite de simultáneas, bajar temporalmente los valores y enviar varias peticiones a la vez.

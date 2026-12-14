@@ -1,5 +1,6 @@
 using BusinessLogicLayer;
 using BusinessLogicLayer.HttpClients;
+using BusinessLogicLayer.Policies;
 using DataAccessLayer;
 using OrdersMicroservice.API.Middleware;
 
@@ -8,6 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(); // incluye FluentValidation y AutoMapper
 
+// Políticas de Polly (una sola instancia de cada una).
+builder.Services.AddSingleton<IPollyPolicies, PollyPolicies>();
+builder.Services.AddSingleton<UsersMicroservicePolicies>();
+builder.Services.AddSingleton<ProductsMicroservicePolicies>();
+
 // Cliente del microservicio de productos (dirección por variables de entorno).
 string productsHost = Environment.GetEnvironmentVariable("PRODUCTS_MICROSERVICE_NAME") ?? "localhost";
 string productsPort = Environment.GetEnvironmentVariable("PRODUCTS_MICROSERVICE_PORT") ?? "8080";
@@ -15,7 +21,8 @@ builder.Services.AddHttpClient<ProductsMicroserviceClient>(client =>
 {
     client.BaseAddress = new Uri($"http://{productsHost}:{productsPort}");
     client.Timeout = TimeSpan.FromSeconds(10);
-});
+})
+.AddPolicyHandler((services, _) => services.GetRequiredService<ProductsMicroservicePolicies>().CombinedPolicy);
 
 // Cliente del microservicio de usuarios.
 string usersHost = Environment.GetEnvironmentVariable("USERS_MICROSERVICE_NAME") ?? "localhost";
@@ -23,8 +30,9 @@ string usersPort = Environment.GetEnvironmentVariable("USERS_MICROSERVICE_PORT")
 builder.Services.AddHttpClient<UsersMicroserviceClient>(client =>
 {
     client.BaseAddress = new Uri($"http://{usersHost}:{usersPort}");
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
+    client.Timeout = TimeSpan.FromSeconds(30); // debe cubrir todos los reintentos
+})
+.AddPolicyHandler((services, _) => services.GetRequiredService<UsersMicroservicePolicies>().CombinedPolicy);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
