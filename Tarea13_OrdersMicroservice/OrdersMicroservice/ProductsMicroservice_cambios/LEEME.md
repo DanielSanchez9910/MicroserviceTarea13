@@ -15,9 +15,10 @@ return deleted;
 ```
 `product` es el producto que se consulta antes de borrarlo.
 
-Si ya tiene un publicador para las actualizaciones, use el mismo nombre de intercambio (exchange)
-en la variable RABBITMQ_PRODUCTS_EXCHANGE, en los dos servicios, y el mismo tipo de intercambio.
+El intercambio es `products.headers.exchange` (tipo headers). El encabezado `event` indica el aviso:
+`product.delete` o `product.update`. Al actualizar un producto, publique igual con `event = product.update`
+y un JSON con ProductID, ProductName, Category, UnitPrice y QuantityInStock.
 
 ## Prueba
 Con `docker compose up -d`, encienda los dos servicios y elimine un producto. En la consola de pedidos
-debe verse "Producto eliminado". El panel de RabbitMQ está en http://localhost:15672 (guest / guest, solo para pruebas).
+debe verse "Caché invalidada". El panel de RabbitMQ está en http://localhost:15672 (guest / guest, solo para pruebas).

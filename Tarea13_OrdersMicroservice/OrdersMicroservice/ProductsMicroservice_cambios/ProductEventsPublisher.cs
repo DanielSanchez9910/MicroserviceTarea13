@@ -21,17 +21,19 @@ public class ProductEventsPublisher : IProductEventsPublisher
                 UserName = Env("RABBITMQ_USER", "guest"),
                 Password = Env("RABBITMQ_PASSWORD", "guest")
             };
-            string exchange = Env("RABBITMQ_PRODUCTS_EXCHANGE", "products.exchange");
+            string exchange = Env("RABBITMQ_PRODUCTS_EXCHANGE", "products.headers.exchange");
 
             using var connection = factory.CreateConnection();
             using var channel = connection.CreateModel();
-            channel.ExchangeDeclare(exchange, ExchangeType.Direct, durable: true);
+            channel.ExchangeDeclare(exchange, ExchangeType.Headers, durable: true);
 
             var properties = channel.CreateBasicProperties();
             properties.Persistent = true;
             properties.ContentType = "application/json";
 
-            channel.BasicPublish(exchange, "product.delete", properties,
+            properties.Headers = new Dictionary<string, object> { ["event"] = "product.delete" };
+
+            channel.BasicPublish(exchange, string.Empty, properties,
                 JsonSerializer.SerializeToUtf8Bytes(message));
             _logger.LogInformation("Aviso publicado: producto {ProductID} eliminado", message.ProductID);
         }

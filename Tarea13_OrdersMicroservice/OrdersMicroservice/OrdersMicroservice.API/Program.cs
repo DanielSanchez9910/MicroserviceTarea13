@@ -1,4 +1,5 @@
 using BusinessLogicLayer;
+using BusinessLogicLayer.Caching;
 using BusinessLogicLayer.HttpClients;
 using BusinessLogicLayer.Policies;
 using DataAccessLayer;
@@ -41,9 +42,10 @@ builder.Services.AddHttpClient<UsersMicroserviceClient>(client =>
 })
 .AddPolicyHandler((services, _) => services.GetRequiredService<UsersMicroservicePolicies>().CombinedPolicy);
 
-// Consumidor de RabbitMQ.
-builder.Services.AddSingleton<ProductDeletionConsumer>();
-builder.Services.AddHostedService<ProductDeletionHostedService>();
+// Caché de productos y consumidores de RabbitMQ.
+builder.Services.AddScoped<ProductCache>();
+builder.Services.AddHostedService<ProductUpdateConsumer>();
+builder.Services.AddHostedService<ProductDeletionConsumer>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
